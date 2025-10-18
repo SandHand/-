@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dungeon Clicker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Courier New', monospace;
+            background: #1a1a2e;
+            color: #fff;
+            text-align: center;
+            image-rendering: pixelated;
+            touch-action: manipulation;
+        }
+        .game-container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 10px;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 5px;
+            margin: 10px 0;
+        }
+        .stat {
+            background: #16213e;
+            padding: 8px;
+            border-radius: 5px;
+            border: 2px solid #0f3460;
+            font-size: 14px;
+        }
+        .click-area {
+            padding: 15px;
+            background: #2d3047;
+            border-radius: 10px;
+            margin: 15px 0;
+            border: 3px solid #e94560;
+        }
+        .monster {
+            width: 100px;
+            height: 100px;
+            margin: 10px auto;
+            position: relative;
+            cursor: pointer;
+        }
+        .monster-sprite {
+            width: 100%;
+            height: 100%;
+            background-size: 100px 100px;
+            transition: transform 0.1s;
+        }
+        .monster.hit .monster-sprite {
+            transform: scale(0.9);
+        }
+        .health-bar {
+            width: 100%;
+            height: 8px;
+            background: #333;
+            border-radius: 4px;
+            margin: 5px 0;
+            overflow: hidden;
+        }
+        .health-fill {
+            height: 100%;
+            background: #00ff00;
+            transition: width 0.3s;
+        }
+        .upgrades {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin: 15px 0;
+        }
+        .upgrade {
+            background: #0f3460;
+            padding: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            border: 2px solid #e94560;
+            transition: all 0.2s;
+        }
+        .upgrade:active {
+            transform: scale(0.95);
+        }
+        .upgrade.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        button {
+            background: #e94560;
+            border: none;
+            padding: 12px 24px;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            font-family: 'Courier New';
+            font-size: 16px;
+            margin: 5px;
+            border: 2px solid #ff6b81;
+        }
+        button:active {
+            transform: scale(0.95);
+        }
+        .dungeon-info {
+            background: #16213e;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            border: 2px solid #0f3460;
+        }
+        .achievement {
+            background: gold;
+            color: black;
+            padding: 5px 10px;
+            border-radius: 20px;
+            margin: 5px 0;
+            animation: pop 0.5s;
+        }
+        @keyframes pop {
+            0% { transform: scale(0); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+        .auto-attack-indicator {
+            color: #00ff00;
+            font-size: 12px;
+        }
+        @media (max-width: 600px) {
+            .game-container {
+                padding: 5px;
+            }
+            .stats {
+                grid-template-columns: 1fr 1fr;
+            }
+            .upgrades {
+                grid-template-columns: 1fr;
+            }
+            button {
+                padding: 15px;
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🎮 Dungeon Clicker</h1>
+        
+        <div class="stats">
+            <div class="stat">💰 <span id="gold">0</span></div>
+            <div class="stat">⚔️ <span id="damage">1</span></div>
+            <div class="stat">❤️ <span id="playerHP">50</span>/<span id="playerMaxHP">50</span></div>
+            <div class="stat">🏰 Ур. <span id="level">1</span></div>
+            <div class="stat">🔮 <span id="autoClickers">0</span></div>
+            <div class="stat">🏆 <span id="achievements">0</span></div>
+        </div>
+
+        <div class="dungeon-info">
+            Подземелье: <span id="dungeonLevel">1</span> | 
+            Глубина: <span id="dungeonDepth">1</span>
+        </div>
+
+        <div class="click-area">
+            <div class="monster" id="monster" onclick="attackMonster()">
+                <div class="monster-sprite" id="monsterSprite"></div>
+                <div class="health-bar">
+                    <div class="health-fill" id="monsterHealthBar" style="width: 100%"></div>
+                </div>
+            </div>
+            <p><span id="monsterName">Гоблин</span> | HP: <span id="monsterHP">10</span>/<span id="monsterMaxHP">10</span></p>
+            <p class="auto-attack-indicator" id="autoAttackInfo"></p>
+        </div>
+
+        <div class="upgrades">
+            <div class="upgrade" onclick="buyUpgrade('sword')" id="upgradeSword">
+                <h3>⚔️ Стальной меч</h3>
+                <p>+2 урона</p>
+                <p>💰 <span id="swordCost">10</span> золота</p>
+            </div>
+            <div class="upgrade" onclick="buyUpgrade('armor')" id="upgradeArmor">
+                <h3>🛡️ Кольчуга</h3>
+                <p>+10 к максимальному HP</p>
+                <p>💰 <span id="armorCost">15</span> золота</p>
+            </div>
+            <div class="upgrade" onclick="buyUpgrade('potion')" id="upgradePotion">
+                <h3>🧪 Зелье лечения</h3>
+                <p>Восстановление 20 HP</p>
+                <p>💰 <span id="potionCost">5</span> золота</p>
+            </div>
+            <div class="upgrade" onclick="buyUpgrade('spell')" id="upgradeSpell">
+                <h3>🔮 Магическая сфера</h3>
+                <p>Авто-атака каждые 2 сек</p>
+                <p>💰 <span id="spellCost">30</span> золота</p>
+            </div>
+        </div>
+
+        <div>
+            <button onclick="enterDungeon()">🏰 Глубокое подземелье</button>
+            <button onclick="fightBoss()">🐉 Сразиться с боссом</button>
+            <button onclick="saveGame()">💾 Сохранить</button>
+            <button onclick="resetGame()">🔄 Новая игра</button>
+        </div>
+
+        <div id="achievementsContainer"></div>
+    </div>
+
+    <script>
+        class DungeonClicker {
+            constructor() {
+                this.reset();
+                this.loadGame();
+                this.setupSprites();
+            }
+
+            reset() {
+                this.gold = 0;
+                this.damage = 1;
+                this.level = 1;
+                this.playerHP = 50;
+                this.playerMaxHP = 50;
+                this.autoClickers = 0;
+                this.dungeonLevel = 1;
+                this.dungeonDepth = 1;
+                this.achievements = new Set();
+                this.bossAvailable = false;
+                this.totalMonstersKilled = 0;
+                this.totalGoldEarned = 0;
+                
+                this.monsters = [
+                    { 
+                        name: "Гоблин", 
+                        hp: 10, 
+                        maxHp: 10, 
+                        goldReward: 5,
+                        sprite: 'goblin'
+                    },
+                    { 
+                        name: "Скелет", 
+                        hp: 15, 
+                        maxHp: 15, 
+                        goldReward: 8,
+                        sprite: 'skeleton'
+                    },
+                    { 
+                        name: "Орк", 
+                        hp: 25, 
+                        maxHp: 25, 
+                        goldReward: 15,
+                        sprite: 'orc'
+                    },
+                    { 
+                        name: "Тролль", 
+                        hp: 40, 
+                        maxHp: 40, 
+                        goldReward: 25,
+                        sprite: 'troll'
+                    }
+                ];
+
+                this.boss = {
+                    name: "Дракон",
+                    hp: 200,
+                    maxHp: 200,
+                    goldReward: 100,
+                    sprite: 'dragon'
+                };
+
+                this.upgradeCosts = {
+                    'sword': 10,
+                    'armor': 15,
+                    'potion': 5,
+                    'spell': 30
+                };
+
+                this.currentMonster = 0;
+                this.setupSprites();
+            }
+
+            setupSprites() {
+                this.sprites = {
+                    'goblin': this.createPixelSprite('#00ff00', '👹'),
+                    'skeleton': this.createPixelSprite('#ffffff', '💀'),
+                    'orc': this.createPixelSprite('#ff6b6b', '👹'),
+                    'troll': this.createPixelSprite('#8b4513', '👺'),
+                    'dragon': this.createPixelSprite('#ff0000', '🐉')
+                };
+            }
+
+            createPixelSprite(color, emoji) {
+                return `radial-gradient(circle, ${color} 20%, ${this.darkenColor(color, 0.3)} 100%)`;
+            }
+
+            darkenColor(color, amount) {
+                // Упрощенное затемнение цвета для пиксельарт эффекта
+                return color;
+            }
+
+            attack() {
+                const monster = this.currentMonster === 'boss' ? this.boss : this.monsters[this.currentMonster];
+                monster.hp -= this.damage;
+                
+                // Анимация удара
+                this.showHitEffect();
+                
+                if (monster.hp <= 0) {
+                    this.defeatMonster();
+                }
+                
+                this.updateUI();
+            }
+
+            showHitEffect() {
+                const monsterEl = document.getElementById('monster');
+                monsterEl.classList.add('hit');
+                setTimeout(() => monsterEl.classList.remove('hit'), 100);
+            }
+
+            defeatMonster() {
+                const monster = this.currentMonster === 'boss' ? this.boss : this.monsters[this.currentMonster];
+                const goldEarned = monster.goldReward * this.dungeonDepth;
+                
+                this.gold += goldEarned;
+                this.totalGoldEarned += goldEarned;
+                this.totalMonstersKilled++;
+                
+                if (this.currentMonster === 'boss') {
+                    this.unlockAchievement('Победитель дракона');
+                    this.bossAvailable = false;
+                }
+                
+                this.levelUp();
+                this.nextMonster();
+                this.checkAchievements();
+            }
+
+            levelUp() {
+                this.level++;
+                // Каждый 5 уровень увеличиваем урон
+                if (this.level % 5 === 0) {
+                    this.damage += 2;
+                    this.unlockAchievement('Мастер кликера');
+                }
+            }
+
+            nextMonster() {
+                if (this.currentMonster === 'boss') {
+                    this.currentMonster = 0;
+                } else {
+                    this.currentMonster = (this.currentMonster + 1) % this.monsters.length;
+                }
+                
+                const monster = this.currentMonster === 'boss' ? this.boss : this.monsters[this.currentMonster];
+                monster.hp = monster.maxHp * this.dungeonDepth;
+                monster.maxHp = monster.maxHp * this.dungeonDepth;
+            }
+
+            buyUpgrade(type) {
+                if (this.gold < this.upgradeCosts[type]) return;
+
+                this.gold -= this.upgradeCosts[type];
+                
+                switch(type) {
+                    case 'sword':
+                        this.damage += 2;
+                        this.upgradeCosts.sword = Math.floor(this.upgradeCosts.sword * 1.5);
+                        break;
+                    case 'armor':
+                        this.playerMaxHP += 10;
+                        this.playerHP += 10;
+                        this.upgradeCosts.armor = Math.floor(this.upgradeCosts.armor * 1.5);
+                        break;
+                    case 'potion':
+                        this.playerHP = Math.min(this.playerHP + 20, this.playerMaxHP);
+                        break;
+                    case 'spell':
+                        this.autoClickers += 1;
+                        this.upgradeCosts.spell = Math.floor(this.upgradeCosts.spell * 2);
+                        this.unlockAchievement('Волшебник');
+                        break;
+                }
+                
+                this.updateUI();
+            }
+
+            autoAttack() {
+                if (this.autoClickers > 0) {
+                    const attacks = Math.floor(this.autoClickers * this.dungeonDepth);
+                    for (let i = 0; i < attacks; i++) {
+                        this.attack();
+                    }
+                }
+            }
+
+            enterDungeon() {
+                this.dungeonDepth++;
+                if (this.dungeonDepth % 5 === 0) {
+                    this.dungeonLevel++;
+                    this.bossAvailable = true;
+                    this.unlockAchievement('Исследователь');
+                }
+                
+                this.nextMonster();
+                this.updateUI();
+            }
+
+            fightBoss() {
+                if (!this.bossAvailable) return;
+                
+                this.currentMonster = 'boss';
+                const boss = this.boss;
+                boss.hp = boss.maxHp * this.dungeonDepth;
+                boss.maxHp = boss.maxHp * this.dungeonDepth;
+                this.updateUI();
+                
+                this.showNotification('🐉 Дракон атакует!');
+            }
+
+            checkAchievements() {
+                if (this.totalMonstersKilled >= 100) {
+                    this.unlockAchievement('Охотник на монстров');
+                }
+                if (this.totalGoldEarned >= 1000) {
+                    this.unlockAchievement('Богач');
+                }
+                if (this.level >= 50) {
+                    this.unlockAchievement('Легенда');
+                }
+            }
+
+            unlockAchievement(name) {
+                if (!this.achievements.has(name)) {
+                    this.achievements.add(name);
+                    this.showAchievement(name);
+                }
+            }
+
+            showAchievement(name) {
+                const container = document.getElementById('achievementsContainer');
+                const achievement = document.createElement('div');
+                achievement.className = 'achievement';
+                achievement.textContent = `🏆 ${name}`;
+                container.appendChild(achievement);
+                
+                setTimeout(() => {
+                    achievement.remove();
+                }, 3000);
+            }
+
+            showNotification(message) {
+                // Можно добавить систему уведомлений
+                console.log(message);
+            }
+
+            updateUI() {
+                // Обновление статистики
+                document.getElementById('gold').textContent = this.gold;
+                document.getElementById('damage').textContent = this.damage;
+                document.getElementById('level').textContent = this.level;
+                document.getElementById('playerHP').textContent = this.playerHP;
+                document.getElementById('playerMaxHP').textContent = this.playerMaxHP;
+                document.getElementById('autoClickers').textContent = this.autoClickers;
+                document.getElementById('achievements').textContent = this.achievements.size;
+                document.getElementById('dungeonLevel').textContent = this.dungeonLevel;
+                document.getElementById('dungeonDepth').textContent = this.dungeonDepth;
+                
+                // Обновление информации о монстре
+                const monster = this.currentMonster === 'boss' ? this.boss : this.monsters[this.currentMonster];
+                document.getElementById('monsterName').textContent = monster.name;
+                document.getElementById('monsterHP').textContent = monster.hp;
+                document.getElementById('monsterMaxHP').textContent = monster.maxHp;
+                
+                // Обновление health bar
+                const healthPercent = (monster.hp / monster.maxHp) * 100;
+                document.getElementById('monsterHealthBar').style.width = healthPercent + '%';
+                
+                // Обновление спрайта
+                const spriteEl = document.getElementById('monsterSprite');
+                spriteEl.style.background = this.sprites[monster.sprite];
+                
+                // Обновление стоимости улучшений
+                document.getElementById('swordCost').textContent = this.upgradeCosts.sword;
+                document.getElementById('armorCost').textContent = this.upgradeCosts.armor;
+                document.getElementById('potionCost').textContent = this.upgradeCosts.potion;
+                document.getElementById('spellCost').textContent = this.upgradeCosts.spell;
+                
+                // Обновление доступности улучшений
+                document.getElementById('upgradeSword').className = this.gold >= this.upgradeCosts.sword ? 'upgrade' : 'upgrade disabled';
+                document.getElementById('upgradeArmor').className = this.gold >= this.upgradeCosts.armor ? 'upgrade' : 'upgrade disabled';
+                document.getElementById('upgradePotion').className = this.gold >= this.upgradeCosts.potion ? 'upgrade' : 'upgrade disabled';
+                document.getElementById('upgradeSpell').className = this.gold >= this.upgradeCosts.spell ? 'upgrade' : 'upgrade disabled';
+                
+                // Информация об авто-атаке
+                document.getElementById('autoAttackInfo').textContent = 
+                    this.autoClickers > 0 ? `Авто-атака: ${this.autoClickers * this.dungeonDepth} урона/сек` : '';
+            }
+
+            saveGame() {
+                const saveData = {
+                    gold: this.gold,
+                    damage: this.damage,
+                    level: this.level,
+                    playerHP: this.playerHP,
+                    playerMaxHP: this.playerMaxHP,
+                    autoClickers: this.autoClickers,
+                    dungeonLevel: this.dungeonLevel,
+                    dungeonDepth: this.dungeonDepth,
+                    achievements: Array.from(this.achievements),
+                    totalMonstersKilled: this.totalMonstersKilled,
+                    totalGoldEarned: this.totalGoldEarned,
+                    upgradeCosts: this.upgradeCosts
+                };
+                
+                localStorage.setItem('dungeonClickerSave', JSON.stringify(saveData));
+                this.showNotification('Игра сохранена!');
+            }
+
+            loadGame() {
+                const saveData = localStorage.getItem('dungeonClickerSave');
+                if (saveData) {
+                    const data = JSON.parse(saveData);
+                    Object.assign(this, data);
+                    this.achievements = new Set(data.achievements);
+                    this.updateUI();
+                    this.showNotification('Игра загружена!');
+                }
+            }
+
+            resetGame() {
+                if (confirm('Начать новую игру? Весь прогресс будет потерян.')) {
+                    this.reset();
+                    this.updateUI();
+                }
+            }
+        }
+
+        const game = new DungeonClicker();
+
+        function attackMonster() {
+            game.attack();
+        }
+
+        function buyUpgrade(type) {
+            game.buyUpgrade(type);
+        }
+
+        function enterDungeon() {
+            game.enterDungeon();
+        }
+
+        function fightBoss() {
+            game.fightBoss();
+        }
+
+        function saveGame() {
+            game.saveGame();
+        }
+
+        function resetGame() {
+            game.resetGame();
+        }
+
+        // Авто-атака каждые 1 секунду
+        setInterval(() => {
+            game.autoAttack();
+        }, 1000);
+
+        // Авто-сохранение каждые 30 секунд
+        setInterval(() => {
+            game.saveGame();
+        }, 30000);
+
+        // Обработка мобильных событий
+        document.addEventListener('touchstart', function(e) {
+            if (e.target.classList.contains('upgrade') || e.target.classList.contains('monster')) {
+                e.preventDefault();
+            }
+        });
+
+        // Инициализация UI
+        game.updateUI();
+    </script>
+</body>
+</html>
